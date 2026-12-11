@@ -1,5 +1,12 @@
 {
   "regions": ["bom1"],
+  "schedules": {
+    "database-keepalive": {
+      "schedule": "30 3 * * *",
+      "path": "/api/keepalive",
+      "requestMethod": "GET"
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",
