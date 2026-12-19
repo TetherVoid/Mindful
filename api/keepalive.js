@@ -6,12 +6,17 @@
 // takes the whole app down until someone resumes it from the dashboard. A
 // Vercel schedule in vercel.json calls this once a day instead.
 //
-// What it reads, and why that is safe: one SELECT on `profiles` as the `anon`
-// role, using the public anon key the browser already ships. No user token is
-// sent, so row-level security answers for nobody and the query returns no
-// rows. The body is thrown away unread either way: this function only needs
-// Postgres to have run a query, never what came back. Nothing a student wrote
-// is read, logged or returned. It does not use the service-role key.
+// What it calls, and why that is safe: public.keepalive_ping(), a function
+// that returns true and reads no table (migration 20261219102623). It is called
+// as the `anon` role with the public anon key the browser already ships, and
+// `anon` may execute nothing else in the schema. Nothing a student wrote is
+// read, logged or returned. It does not use the service-role key.
+//
+// Why not a table read: every SELECT policy calls a helper such as is_admin(),
+// which anon may not execute. A read as anon therefore fails with 42501 and
+// PostgREST answers 401, and Supabase does not count refused requests as
+// activity. That is how the project was paused on 18 Dec 2026 with this
+// schedule running.
 //
 // Environment:
 //   CRON_SECRET   required. Vercel sends it as `Authorization: Bearer <secret>`
@@ -47,7 +52,7 @@ export default async function handler(req, res) {
 
   let response
   try {
-    response = await fetch(`${supabase.url}/rest/v1/profiles?select=id&limit=1`, {
+    response = await fetch(`${supabase.url}/rest/v1/rpc/keepalive_ping`, {
       headers: { apikey: supabase.key, Authorization: `Bearer ${supabase.key}` },
     })
   } catch {
