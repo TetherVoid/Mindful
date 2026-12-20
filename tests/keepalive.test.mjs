@@ -1,7 +1,7 @@
 // /api/keepalive against a local stub — no project, no network.
 //
 // What this pins down: without the right CRON_SECRET the function touches
-// nothing, and with it the function makes exactly one anonymous read (the anon
+// nothing, and with it the function makes exactly one anonymous call to keepalive_ping() (the anon
 // key, never a user token or the service key) and returns nothing it read.
 //
 // Run: node --test 'tests/*.test.mjs'   (npm run verify runs it too)
@@ -94,7 +94,7 @@ test('with the secret it makes one anonymous read and returns none of it', async
   assert.equal(res.headers['cache-control'], 'no-store, private')
   assert.equal(seen.length, 1)
   assert.equal(seen[0].method, 'GET')
-  assert.equal(seen[0].url, '/rest/v1/profiles?select=id&limit=1')
+  assert.equal(seen[0].url, '/rest/v1/rpc/keepalive_ping')
   assert.equal(seen[0].apikey, 'stub-anon-key')
   assert.equal(seen[0].auth, 'Bearer stub-anon-key')
 })
