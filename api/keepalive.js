@@ -1,22 +1,26 @@
-// GET /api/keepalive — one tiny database read a day, so Supabase does not pause
-// the project.
+// GET /api/keepalive — one tiny database write every four hours, so Supabase
+// does not pause the project.
 //
 // Supabase pauses a Free plan project after about a week without database
 // activity. Mindful has quiet weeks (school holidays), and a paused project
 // takes the whole app down until someone resumes it from the dashboard. A
-// Vercel schedule in vercel.json calls this once a day instead.
+// Vercel schedule in vercel.json calls this every four hours instead.
 //
-// What it calls, and why that is safe: public.keepalive_ping(), a function
-// that returns true and reads no table (migration 20261219102623). It is called
-// as the `anon` role with the public anon key the browser already ships, and
-// `anon` may execute nothing else in the schema. Nothing a student wrote is
-// read, logged or returned. It does not use the service-role key.
+// What it calls, and why that is safe: public.keepalive_ping() (migrations
+// 20261219102623 and 20261230040412). It stamps the time on the one row of
+// keepalive_heartbeat, a table that holds nothing else, and returns true. It is
+// called as the `anon` role with the public anon key the browser already
+// ships; anon may execute this function and nothing else in the schema, and
+// cannot read or write the table directly. Nothing a student wrote is read,
+// logged or returned. It does not use the service-role key.
 //
-// Why not a table read: every SELECT policy calls a helper such as is_admin(),
-// which anon may not execute. A read as anon therefore fails with 42501 and
-// PostgREST answers 401, and Supabase does not count refused requests as
-// activity. That is how the project was paused on 18 Dec 2026 with this
-// schedule running.
+// Why a write, several times a day: Supabase counts "user database activity",
+// and one ping a day that touched no table was not enough. With the 19 Dec fix
+// every daily call succeeded, yet Supabase warned on 26 Dec that the project
+// was idle. Its docs say a few user requests a day are typically enough.
+//
+// Why POST: PostgREST runs a GET on a function in a read-only transaction, and
+// this function writes.
 //
 // Environment:
 //   CRON_SECRET   required. Vercel sends it as `Authorization: Bearer <secret>`
@@ -53,7 +57,13 @@ export default async function handler(req, res) {
   let response
   try {
     response = await fetch(`${supabase.url}/rest/v1/rpc/keepalive_ping`, {
-      headers: { apikey: supabase.key, Authorization: `Bearer ${supabase.key}` },
+      method: 'POST',
+      headers: {
+        apikey: supabase.key,
+        Authorization: `Bearer ${supabase.key}`,
+        'Content-Type': 'application/json',
+      },
+      body: '{}',
     })
   } catch {
     return sendJson(res, 502, { ok: false })

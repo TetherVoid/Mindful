@@ -86,14 +86,14 @@ test('with no CRON_SECRET configured it refuses everyone', async () => {
   assert.equal(seen.length, 0)
 })
 
-test('with the secret it makes one anonymous read and returns none of it', async () => {
+test('with the secret it makes one anonymous keepalive_ping() call and returns none of it', async () => {
   reset()
   const res = await call({ token: SECRET })
   assert.equal(res.statusCode, 200)
   assert.deepEqual(res.payload, { ok: true })
   assert.equal(res.headers['cache-control'], 'no-store, private')
   assert.equal(seen.length, 1)
-  assert.equal(seen[0].method, 'GET')
+  assert.equal(seen[0].method, 'POST')
   assert.equal(seen[0].url, '/rest/v1/rpc/keepalive_ping')
   assert.equal(seen[0].apikey, 'stub-anon-key')
   assert.equal(seen[0].auth, 'Bearer stub-anon-key')
